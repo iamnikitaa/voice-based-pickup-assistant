@@ -121,6 +121,7 @@ function forgetSession() {
   member = null;
   state = null;
   sessionStorage.removeItem(storageKey);
+  window.speechSynthesis?.cancel();
   resetComposer();
   history.replaceState(null, '', '/');
 }
@@ -186,14 +187,13 @@ async function action(name, values = {}) {
   }
 }
 
-function voiceAvailable() {
-  return isSecureContext && Boolean((serverVoice && navigator.mediaDevices?.getUserMedia && window.MediaRecorder) || SpeechRecognition);
-}
+function useServerRecorder() { return Boolean(serverVoice && navigator.mediaDevices?.getUserMedia && window.MediaRecorder); }
+function voiceAvailable() { return isSecureContext && Boolean(useServerRecorder() || SpeechRecognition); }
 
 function voiceNotice() {
   if (!isSecureContext) return 'voiceSecure';
   if (!serverVoice) return SpeechRecognition ? 'keyMissing' : 'voiceUnconfigured';
-  if (!voiceAvailable()) return 'voiceFailed';
+  if (!useServerRecorder()) return SpeechRecognition ? 'voiceBrowser' : 'voiceFailed';
   return null;
 }
 
@@ -283,7 +283,7 @@ async function startVoice() {
   voicePhase = 'requestMic';
   render();
   try {
-    if (serverVoice && navigator.mediaDevices?.getUserMedia && window.MediaRecorder) await recordOnServer(id);
+    if (useServerRecorder()) await recordOnServer(id);
     else recognizeInBrowser(id);
   } catch (cause) { endVoice(id, '', cause.name === 'NotAllowedError' ? 'voiceDenied' : 'voiceFailed'); }
 }
@@ -295,6 +295,13 @@ function typeInput(initial = '') {
   voiceError = '';
   render();
   root.querySelector('textarea')?.focus();
+}
+
+async function restartLocation(initial) {
+  if (!await action('restart')) return;
+  correcting = true;
+  if (initial !== undefined) typeInput(initial);
+  else render();
 }
 
 function issue(key) {
@@ -385,11 +392,11 @@ function composer(report = false) {
       button([icon('mic'), t(voiceError ? 'retry' : 'tap')], startVoice, 'voice-button'),
       classText('span', 'muted', t('hint')),
     ));
-    if (voiceAvailable() && !serverVoice) {
+    if (voiceAvailable() && !useServerRecorder()) {
       const select = el('select', { id: 'speech-language', onchange: event => { inputLanguage = event.target.value; } },
         el('option', { value: 'hi-IN' }, 'हिन्दी / Hinglish'), el('option', { value: 'en-IN' }, 'Indian English'));
       select.value = inputLanguage;
-      controls.push(el('div', { class: 'speech-choice' }, el('label', { for: 'speech-language' }, language === 'hi' ? 'बोलने की भाषा' : 'Voice input language'), select));
+      controls.push(el('div', { class: 'speech-choice' }, el('label', { for: 'speech-language' }, t('voiceInputLanguage')), select));
     }
     controls.push(button(t('typed'), () => typeInput(), voiceAvailable() ? 'secondary' : 'primary'));
   } else {
@@ -416,18 +423,18 @@ function promptBlock(message, style = 'prompt') {
 function waitingStep() {
   const draft = state.draft;
   if (draft?.stage === 'confirm') {
-    const message = `${capitalize(localPickup(draft.pickup))}${language === 'hi' ? '।' : '.'} ${t('askConfirm')}`;
+    const details = localPickup(draft.pickup);
+    const message = `${capitalize(details)}${language === 'hi' ? '।' : '.'} ${t('askConfirm')}`;
+    const editText = draft.clarified ? details : draft.description;
     return [el('h2', {}, t('confirmTitle')), promptBlock(message, 'instruction-card'),
       row(button(t('confirm'), () => action('confirm'), 'primary', { disabled: pending }),
-        button(t('edit'), async () => {
-          if (await action('restart')) { correcting = true; typeInput(draft.description || localPickup(draft.pickup)); }
-        }),
-        button(t('retry'), async () => { if (await action('restart')) { correcting = true; render(); } }, 'quiet'))];
+        button(t('edit'), () => restartLocation(editText)),
+        button(t('retry'), () => restartLocation(), 'quiet'))];
   }
   if (draft?.stage === 'unresolved') {
     return [el('h2', {}, t('clarify')), promptBlock(t('unresolved')),
-      row(button(t('retry'), async () => { if (await action('restart')) { correcting = true; render(); } }, 'primary'),
-        button(t('typed'), async () => { if (await action('restart')) { correcting = true; typeInput(draft.description); } }))];
+      row(button(t('retry'), () => restartLocation(), 'primary'),
+        button(t('typed'), () => restartLocation(draft.description)))];
   }
   if (draft?.stage === 'clarify') {
     const question = draft.question === 'chai' && draft.options.length === 2 ? 'chai'
@@ -502,7 +509,7 @@ function sessionView() {
         el('div', { class: `status ${state.status}`, role: 'status' }, el('i'), formatStatus()),
         issue(error), ...sessionStep()),
       el('div', { class: 'session-foot' }, classText('span', 'muted', t(state.connected ? 'connected' : 'connecting')),
-        button(t('leave'), () => { forgetSession(); error = ''; copied = false; render(); }, 'quiet'))),
+        button(t('leave'), () => { forgetSession(); error = ''; copied = false; render(); }, 'quiet', { disabled: pending }))),
     el('div', { class: 'side-column' },
       el('section', { class: 'panel invite-panel' }, classText('span', 'eyebrow', t('session')),
         el('div', { class: 'invite-row' }, classText('strong', 'session-code', state.code), button(t(copied ? 'copied' : 'share'), copyCode, 'secondary')),

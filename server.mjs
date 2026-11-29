@@ -139,10 +139,9 @@ function update(session, role, data) {
       const text = choice ? '' : userText(data.text);
       if (!choice && !text) fail(400, 'empty');
       const result = locate(session.venue, text, draft?.memory, choice);
-      const chosenDescription = choice ? venues[session.venue].spots[choice].en : text;
-      const description = [draft?.description, chosenDescription].filter(Boolean).join(' ').slice(0, 400);
+      const description = [draft?.description, text].filter(Boolean).join(' ').slice(0, 400);
       if (result.pickup) {
-        session.draft = { stage: 'confirm', pickup: result.pickup, description };
+        session.draft = { stage: 'confirm', pickup: result.pickup, description, clarified: draft?.stage === 'clarify' };
       } else if (draft?.stage === 'clarify') {
         session.draft = { stage: 'unresolved', description };
       } else {

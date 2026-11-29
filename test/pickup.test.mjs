@@ -95,6 +95,7 @@ test('Hinglish clarification preserves a landmark and a Hindi apartment descript
   assert.deepEqual(ambiguous.data.draft.options, ['gate2', 'gate4']);
   const clarified = await act(metro, 'waiting', 'describe', { text: 'चार' });
   assert.deepEqual(clarified.data.draft.pickup, { spot: 'gate4', landmark: 'chai' });
+  assert.equal(clarified.data.draft.clarified, true);
   const apartment = await pair('apartment');
   await act(apartment, 'waiting', 'start');
   await act(apartment, 'waiting', 'describe', { text: 'मैं टावर बी के सर्विस गेट के बाहर, गार्ड केबिन के पास हूँ।' });
@@ -135,7 +136,8 @@ test('unresolved details remain private and typed flow survives unconfigured voi
 });
 
 test('ambiguous, impossible, or contradictory locations cannot produce an instruction', () => {
-  for (const text of ['Gate 2 or Gate 4', 'Gate 14', 'Gate 4 and Gate 6', 'maybe Gate 4', 'inside Gate 4']) {
+  for (const text of ['Gate 2 or Gate 4', 'Gate 14', 'Gate 4 and Gate 6', 'maybe Gate 4', 'inside Gate 4',
+    'across the street from Gate 4', 'Gate 4 road ke us paar', 'गेट 4 से सड़क के उस पार']) {
     assert.equal(locate('metro', text).pickup, undefined, text);
   }
   assert.equal(locate('apartment', 'main entrance by the guard cabin').pickup, undefined);
