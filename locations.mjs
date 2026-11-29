@@ -6,6 +6,27 @@ const gateAliases = new Map([
 ]);
 const gateMention = /(?:\bgate|गेट|द्वार)\s*(?:no\.?|number|नंबर)?\s*(\d+|one|two|three|four|five|six|seven|eight|nine|do|char|chaar|एक|दो|दोन|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ)(?![\p{L}\p{M}\p{N}])/gu;
 
+const genericWords = new Set(`
+  i im am we are waiting standing me you the a an at by near next to in on front of side
+  across road street beside behind opposite outside inside here there this that same over
+  location spot landmark shop store stall kirana kiryana grocery tea chai bus stop gate entrance
+  building mall school hospital pharmacy chemist security booth main current come pickup pick up
+  can see call phone just please dont know around hello thanks thank
+  hum mein mai idhar udhar yahan yaha wahan waha wahi yahi yahin hoon hun hu ke ki ka paas pass
+  samne saamne bagal bahar piche peeche wali wala dukaan dukan rasta hai hain
+  मैं हम हूँ हूं है हैं के की का पास सामने बगल बाहर पीछे यहाँ यहां वहीं वहाँ दुकान स्टोर गेट
+  सड़क बस स्टॉप चाय किराना इधर उधर दवा अस्पताल स्कूल ही अभी नमस्ते
+`.trim().split(/\s+/));
+
+function locateLandmark(text) {
+  const description = text.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const words = description.toLowerCase().replace(/['’]/g, '').match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  const unsure = /\b(?:maybe|probably|not sure|dont know|i think|or|ya|yaa|shayad)\b|शायद|(?:^|\s)या(?:\s|$)/u.test(words.join(' '));
+  const specific = words.some(word => !genericWords.has(word) && (words.length > 1 ? /[\p{L}\p{N}]/u.test(word) : /\p{L}{3}/u.test(word)));
+  if (specific && !unsure) return { pickup: { description } };
+  return { options: [], question: 'clarifyLandmark' };
+}
+
 export function interpret(venue, text) {
   const words = text.normalize('NFKC').toLowerCase().replace(/[०-९]/g, digit => String('०१२३४५६७८९'.indexOf(digit))).trim();
   const chai = /\b(?:chai|chay|chaai|tea)\s*(?:stall|shop|tapri)?\b|चाय|टपरी/u.test(words);
@@ -28,6 +49,7 @@ export function interpret(venue, text) {
 }
 
 export function locate(venue, text, previous = null, choice = null) {
+  if (venues[venue].openLandmarks) return locateLandmark(text);
   const { spots } = venues[venue];
   const heard = interpret(venue, text);
   const landmark = heard.landmark ?? previous?.landmark ?? null;

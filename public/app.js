@@ -12,7 +12,7 @@ try { member = JSON.parse(sessionStorage.getItem(storageKey)); } catch { session
 if (query.has('join')) member = null;
 let state = null;
 let tab = query.has('join') ? 'join' : 'create';
-let venue = 'metro';
+let venue = 'general';
 let role = 'waiting';
 let joinCode = (query.get('join') || '').slice(0, 6).toUpperCase();
 let serverVoice = false;
@@ -52,13 +52,15 @@ function button(label, action, style = 'secondary', more = {}) {
 function classText(tag, name, content) { return el(tag, { class: name }, content); }
 function row(...children) { return el('div', { class: 'actions' }, children); }
 function icon(name) { return el('span', { class: `icon ${name}`, 'aria-hidden': 'true' }); }
-function roleName(side, currentVenue) { return t(`${side}${currentVenue === 'metro' ? 'Metro' : 'Apartment'}`); }
+function isDelivery(currentVenue) { return currentVenue === 'delivery' || currentVenue === 'apartment'; }
+function roleName(side, currentVenue) { return t(`${side}${isDelivery(currentVenue) ? 'Apartment' : 'Metro'}`); }
 
 function localPickup(pickup) { return pickupDetails(state.venue, pickup, language); }
 function spotLabel(spot) { return venues[state.venue].spots[spot].short[language]; }
 
 function instruction(pickup) {
   const details = localPickup(pickup);
+  if (venues[state.venue].openLandmarks) return details;
   if (language === 'hi') return `${details} मिलें।`;
   return `${state.venue === 'metro' ? 'Pick up' : 'Meet'} ${details}.`;
 }
@@ -310,6 +312,13 @@ function issue(key) {
 }
 
 function venueMap(currentVenue) {
+  if (venues[currentVenue].openLandmarks) {
+    return el('aside', { class: 'landmark-panel' },
+      classText('h2', 'venue-name', t('examples')),
+      classText('p', 'landmark-hint', t('examplesHint')),
+      el('ul', { class: 'landmark-list' }, t('landmarkExamples').map(example => el('li', {}, `“${example}”`))),
+    );
+  }
   const metro = currentVenue === 'metro';
   const [first, second] = Object.values(venues[currentVenue].spots).map(spot => spot.short[language]);
   return el('aside', { class: 'venue-panel' },
@@ -331,10 +340,10 @@ function landing() {
   if (tab === 'create') {
     entry.append(
       el('fieldset', {}, el('legend', {}, t('choiceTitle')),
-        el('div', { class: 'venue-options' }, ['metro', 'apartment'].map(option =>
+        el('div', { class: 'venue-options' }, ['general', 'delivery'].map(option =>
           el('button', { type: 'button', class: `select-card ${venue === option ? 'selected' : ''}`,
             'aria-pressed': String(venue === option), onclick: () => { venue = option; render(); } },
-          el('span', { class: 'select-icon' }, icon(option === 'metro' ? 'train' : 'building')),
+          el('span', { class: 'select-icon' }, icon(option === 'general' ? 'train' : 'building')),
           classText('span', 'select-title', t(option)), classText('span', 'select-detail', t(`${option}Detail`)),
           el('span', { class: 'selection', 'aria-hidden': 'true' })),
         )),
@@ -402,7 +411,7 @@ function composer(report = false) {
     controls.push(button(t('typed'), () => typeInput(), voiceAvailable() ? 'secondary' : 'primary'));
   } else {
     const textarea = el('textarea', { id: 'pickup-text', maxlength: 400, rows: 3, required: true,
-      placeholder: t(state.venue === 'metro' ? 'placeholderMetro' : 'placeholderApartment'),
+      placeholder: t(venues[state.venue].openLandmarks ? 'placeholderLandmark' : state.venue === 'metro' ? 'placeholderMetro' : 'placeholderApartment'),
       oninput: event => { text = event.target.value; },
     });
     textarea.value = text;
@@ -425,7 +434,7 @@ function waitingStep() {
   const draft = state.draft;
   if (draft?.stage === 'confirm') {
     const details = localPickup(draft.pickup);
-    const message = `${capitalize(details)}${language === 'hi' ? '।' : '.'} ${t('askConfirm')}`;
+    const message = `${capitalize(details)}${/[.!?।]$/.test(details) ? '' : language === 'hi' ? '।' : '.'} ${t('askConfirm')}`;
     const editText = draft.clarified ? details : draft.description;
     return [el('h2', {}, t('confirmTitle')), promptBlock(message, 'instruction-card'),
       row(button(t('confirm'), () => action('confirm'), 'primary', { disabled: pending }),
@@ -438,10 +447,11 @@ function waitingStep() {
         button(t('typed'), () => restartLocation(draft.description)))];
   }
   if (draft?.stage === 'clarify') {
-    const question = draft.question === 'chai' && draft.options.length === 2 ? 'chai'
+    const question = draft.question === 'clarifyLandmark' ? draft.question
+      : draft.question === 'chai' && draft.options.length === 2 ? 'chai'
       : state.venue === 'metro' ? 'clarifyMetro' : 'clarifyApartment';
     return [el('h2', {}, t('clarify')), promptBlock(t(question)),
-      row(draft.options.map(spot => button(spotLabel(spot), () => action('describe', { choice: spot }), 'secondary', { disabled: pending }))),
+      draft.options.length ? row(draft.options.map(spot => button(spotLabel(spot), () => action('describe', { choice: spot }), 'secondary', { disabled: pending }))) : null,
       composer(), classText('p', 'muted', t('note'))];
   }
   return [el('h2', {}, t('describe')), promptBlock(t('prompt')), composer(), classText('p', 'muted', t('note'))];
@@ -459,7 +469,9 @@ function dispute() {
   const spot = state.report?.spot;
   const pickup = localPickup(state.pickup);
   let question = t('stillThere');
-  if (spot) {
+  if (state.report?.description) {
+    question = `${t('reportSays')} “${state.report.description}” ${question}`;
+  } else if (spot) {
     const driver = t(state.venue === 'metro' ? 'driverAt' : 'deliveryAt');
     const current = localPickup({ spot: state.pickup.spot });
     question = language === 'hi'
@@ -502,7 +514,7 @@ async function copyCode() {
 
 function sessionView() {
   const currentVenue = state.venue;
-  const label = currentVenue === 'metro' ? 'metroName' : 'apartmentName';
+  const label = venues[currentVenue].openLandmarks ? currentVenue : currentVenue === 'metro' ? 'metroName' : 'apartmentName';
   return el('div', { class: 'layout session-layout' },
     el('section', { class: 'main-column' },
       el('div', { class: 'session-heading' }, classText('span', 'eyebrow', roleName(state.role, currentVenue)), el('h1', {}, t(label))),

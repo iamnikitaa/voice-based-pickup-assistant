@@ -165,9 +165,14 @@ function update(session, role, data) {
     case 'report': {
       requireState(role === 'partner' && status === 'disputed' && session.report?.pending);
       const text = userText(data.text);
-      const heard = interpret(session.venue, text);
-      const spot = !heard.conflict && heard.ids.length === 1 ? heard.ids[0] : null;
-      session.report = { pending: false, spot };
+      if (venues[session.venue].openLandmarks) {
+        const { pickup } = locate(session.venue, text);
+        session.report = { pending: false, spot: null, description: pickup?.description ?? null };
+      } else {
+        const heard = interpret(session.venue, text);
+        const spot = !heard.conflict && heard.ids.length === 1 ? heard.ids[0] : null;
+        session.report = { pending: false, spot };
+      }
       break;
     }
     case 'restore':

@@ -16,8 +16,8 @@ jobs:
       - run: docker compose up -d --build --wait --wait-timeout 30
       - name: Check key-free startup on port 3000
         run: |
-          curl -fsS http://localhost:3000/ | grep -F 'Aro | Voice-Based Pickup Assistant'
-          curl -fsS http://localhost:3000/aro | grep -F 'Aro | Voice-Based Pickup Assistant'
+          curl -fsS http://localhost:3000/ | grep -F 'Aro. | Voice-Based Pickup Assistant'
+          curl -fsS http://localhost:3000/aro | grep -F 'Aro. | Voice-Based Pickup Assistant'
           curl -fsS http://localhost:3000/api/config | grep -F '"serverVoice":false'
       - if: failure()
         run: docker compose logs

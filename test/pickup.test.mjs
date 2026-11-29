@@ -67,7 +67,7 @@ test('starts without credentials and serves Aro at the judge and share addresses
     const home = await fetch(url + path);
     assert.equal(home.status, 200, path);
     const html = await home.text();
-    assert.match(html, /<title>Aro \| Voice-Based Pickup Assistant<\/title>/);
+    assert.match(html, /<title>Aro\. \| Voice-Based Pickup Assistant<\/title>/);
     assert.match(html, /<img[^>]*src="\/aro-logo\.png"/);
   }));
   const logo = await fetch(`${url}/aro-logo.png`);
@@ -80,6 +80,38 @@ test('starts without credentials and serves Aro at the judge and share addresses
     assert.equal(response.status, 200);
     assert.ok((await response.text()).length > 100);
   }));
+});
+
+test('named landmarks work without a venue catalog and stay private until confirmation', async () => {
+  const group = await pair('general');
+  await act(group, 'waiting', 'start');
+  const vague = await act(group, 'waiting', 'describe', { text: 'Main shop ke paas hoon' });
+  assert.equal(vague.data.draft.question, 'clarifyLandmark');
+  assert.deepEqual(vague.data.draft.options, []);
+  const approved = 'Pal Kirana Store ke paas';
+  assert.deepEqual((await act(group, 'waiting', 'describe', { text: approved })).data.draft.pickup, { description: approved });
+  const waiting = (await call(group.path, { token: group.partner })).data;
+  assert.equal(waiting.draft, null);
+  assert.equal(waiting.pickup, null);
+  await act(group, 'waiting', 'confirm');
+  assert.deepEqual((await call(group.path, { token: group.partner })).data.pickup, { description: approved });
+  await act(group, 'partner', 'wrong');
+  const otherPlace = 'Outside Gandhi Pharmacy, on Lake Road';
+  const reported = await act(group, 'partner', 'report', { text: otherPlace });
+  assert.equal(reported.data.report.description, otherPlace);
+  assert.equal((await act(group, 'waiting', 'restore')).data.pickup.description, approved);
+  assert.equal((await act(group, 'partner', 'arrived')).data.status, 'complete');
+});
+
+test('an open delivery accepts free-form Hindi and addresses while vague replies stay unresolved', async () => {
+  const group = await pair('delivery');
+  await act(group, 'waiting', 'start');
+  await act(group, 'waiting', 'describe', { text: 'On the street' });
+  assert.equal((await act(group, 'waiting', 'describe', { text: 'मैं दुकान के पास हूँ' })).data.draft.stage, 'unresolved');
+  await act(group, 'waiting', 'restart');
+  const hindi = 'पाल किराना स्टोर के पास';
+  assert.deepEqual((await act(group, 'waiting', 'describe', { text: hindi })).data.draft.pickup, { description: hindi });
+  assert.deepEqual(locate('delivery', 'Outside 31, MG Road').pickup, { description: 'Outside 31, MG Road' });
 });
 
 test('metro pickup is private until confirmed, then can be marked arrived', async () => {

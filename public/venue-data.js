@@ -1,4 +1,6 @@
 export const venues = {
+  general: { openLandmarks: true },
+  delivery: { openLandmarks: true },
   metro: {
     spots: {
       gate2: { en: 'outside Metro Gate 2', hi: 'मेट्रो गेट 2 के बाहर', short: { en: 'Gate 2', hi: 'गेट 2' }, landmarks: ['chai'] },
@@ -18,7 +20,8 @@ const landmarkLabels = {
   guard: { en: 'next to the guard cabin', hi: 'गार्ड केबिन के पास' },
 };
 
-export function pickupDetails(venue, { spot, landmark }, language) {
+export function pickupDetails(venue, { spot, landmark, description }, language) {
+  if (venues[venue].openLandmarks) return description;
   const outside = venues[venue].spots[spot][language];
   return landmark ? `${outside}, ${landmarkLabels[landmark][language]}` : outside;
 }
