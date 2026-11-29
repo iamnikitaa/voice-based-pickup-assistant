@@ -1,0 +1,142 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { locate } from '../locations.mjs';
+
+let processHandle;
+let url;
+
+before(async () => {
+  processHandle = spawn(process.execPath, ['server.mjs'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, PORT: '0', OPENAI_API_KEY: '' },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  let log = '';
+  const port = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Server startup timed out')), 5000);
+    processHandle.once('error', reject);
+    processHandle.once('exit', code => { clearTimeout(timer); reject(new Error(`Server exited with ${code}`)); });
+    processHandle.stdout.on('data', chunk => {
+      log += chunk;
+      const match = log.match(/localhost:(\d+)/);
+      if (match) { clearTimeout(timer); resolve(match[1]); }
+    });
+  });
+  url = `http://127.0.0.1:${port}`;
+});
+
+after(async () => {
+  if (processHandle?.exitCode === null) {
+    const exit = once(processHandle, 'exit');
+    processHandle.kill();
+    await exit;
+  }
+});
+
+async function call(path, { token, data, method = data ? 'POST' : 'GET' } = {}) {
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (data) headers['Content-Type'] = 'application/json';
+  const response = await fetch(`${url}${path}`, { method, headers, body: data ? JSON.stringify(data) : undefined });
+  return { status: response.status, data: await response.json() };
+}
+
+async function pair(venue, role = 'waiting') {
+  const created = await call('/api/sessions', { data: { venue, role } });
+  assert.equal(created.status, 201);
+  const { code } = created.data;
+  const joined = await call('/api/join', { data: { code } });
+  assert.equal(joined.status, 200);
+  return {
+    path: `/api/sessions/${code}`, code,
+    [role]: created.data.token,
+    [role === 'waiting' ? 'partner' : 'waiting']: joined.data.token,
+  };
+}
+
+async function act(group, role, action, values = {}) {
+  const { data } = await call(group.path, { token: group[role] });
+  return call(`${group.path}/action`, { token: group[role], data: { action, version: data.version, ...values } });
+}
+
+test('starts without credentials and serves the actual app and its assets', async () => {
+  assert.deepEqual((await call('/api/config')).data, { serverVoice: false });
+  const home = await fetch(url);
+  assert.equal(home.status, 200);
+  assert.match(await home.text(), /Voice-Based Pickup Assistant/);
+  await Promise.all(['/app.js', '/copy.js', '/styles.css'].map(async path => {
+    const response = await fetch(url + path);
+    assert.equal(response.status, 200);
+    assert.ok((await response.text()).length > 100);
+  }));
+});
+
+test('metro pickup is private until confirmed, then can be marked arrived', async () => {
+  const group = await pair('metro', 'partner');
+  assert.equal((await call(group.path)).status, 401);
+  assert.equal((await call('/api/join', { data: { code: group.code } })).status, 409);
+  await act(group, 'partner', 'start');
+  const draft = await act(group, 'waiting', 'describe', { text: 'Outside Metro Gate 4 next to the chai stall' });
+  assert.deepEqual(draft.data.draft.pickup, { spot: 'gate4', landmark: 'chai' });
+  assert.equal((await call(group.path, { token: group.partner })).data.draft, null);
+  assert.equal((await call(group.path, { token: group.partner })).data.pickup, null);
+  assert.equal((await act(group, 'partner', 'confirm')).status, 409);
+  await act(group, 'waiting', 'confirm');
+  assert.deepEqual((await call(group.path, { token: group.partner })).data.pickup, { spot: 'gate4', landmark: 'chai' });
+  assert.equal((await act(group, 'partner', 'arrived')).data.status, 'complete');
+});
+
+test('Hinglish clarification preserves a landmark and a Hindi apartment description resolves', async () => {
+  const metro = await pair('metro');
+  await act(metro, 'waiting', 'start');
+  const ambiguous = await act(metro, 'waiting', 'describe', { text: 'Main chai stall ke paas hoon' });
+  assert.deepEqual(ambiguous.data.draft.options, ['gate2', 'gate4']);
+  const clarified = await act(metro, 'waiting', 'describe', { text: 'चार' });
+  assert.deepEqual(clarified.data.draft.pickup, { spot: 'gate4', landmark: 'chai' });
+  const apartment = await pair('apartment');
+  await act(apartment, 'waiting', 'start');
+  await act(apartment, 'waiting', 'describe', { text: 'मैं टावर बी के सर्विस गेट के बाहर, गार्ड केबिन के पास हूँ।' });
+  assert.deepEqual((await act(apartment, 'waiting', 'confirm')).data.pickup, { spot: 'service', landmark: 'guard' });
+});
+
+test('a misheard gate can be edited and disputes stay active pending a new confirmation', async () => {
+  const group = await pair('metro');
+  await act(group, 'waiting', 'start');
+  await act(group, 'waiting', 'describe', { text: 'Gate 2' });
+  await act(group, 'waiting', 'restart');
+  await act(group, 'waiting', 'describe', { text: 'Gate four' });
+  assert.deepEqual((await act(group, 'waiting', 'confirm')).data.pickup, { spot: 'gate4', landmark: null });
+  assert.equal((await act(group, 'partner', 'wrong')).data.status, 'disputed');
+  assert.equal((await act(group, 'partner', 'report', { text: 'I am at Gate 2' })).data.report.spot, 'gate2');
+  await act(group, 'waiting', 'describe', { text: 'Gate २' });
+  const pending = (await call(group.path, { token: group.partner })).data;
+  assert.equal(pending.status, 'disputed');
+  assert.equal(pending.pickup.spot, 'gate4');
+  assert.equal(pending.draft, null);
+  assert.equal((await act(group, 'waiting', 'confirm')).data.pickup.spot, 'gate2');
+  await act(group, 'partner', 'wrong');
+  assert.equal((await act(group, 'partner', 'report', { text: '' })).data.report.spot, null);
+  assert.equal((await act(group, 'waiting', 'restore')).data.status, 'confirmed');
+});
+
+test('unresolved details remain private and typed flow survives unconfigured voice', async () => {
+  const group = await pair('metro');
+  await act(group, 'waiting', 'start');
+  assert.equal((await call(`${group.path}/voice`, { token: group.waiting, method: 'POST' })).data.error, 'voiceUnconfigured');
+  await act(group, 'waiting', 'describe', { text: 'near the chai stall' });
+  assert.equal((await act(group, 'waiting', 'describe', { text: 'somewhere near the station' })).data.draft.stage, 'unresolved');
+  assert.equal((await call(group.path, { token: group.partner })).data.pickup, null);
+  await act(group, 'waiting', 'restart');
+  const draft = await act(group, 'waiting', 'describe', { text: 'गेट ४' });
+  assert.deepEqual(draft.data.draft.pickup, { spot: 'gate4', landmark: null });
+  assert.equal((await act(group, 'waiting', 'confirm')).data.status, 'confirmed');
+});
+
+test('ambiguous, impossible, or contradictory locations cannot produce an instruction', () => {
+  for (const text of ['Gate 2 or Gate 4', 'Gate 14', 'Gate 4 and Gate 6', 'maybe Gate 4', 'inside Gate 4']) {
+    assert.equal(locate('metro', text).pickup, undefined, text);
+  }
+  assert.equal(locate('apartment', 'main entrance by the guard cabin').pickup, undefined);
+});
