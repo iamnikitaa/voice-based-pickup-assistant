@@ -13,7 +13,8 @@ const key = process.env.OPENAI_API_KEY?.trim();
 const model = process.env.OPENAI_TRANSCRIPTION_MODEL || 'gpt-transcribe';
 const transcriptionLimit = 3 * 1024 * 1024;
 const browserFiles = {
-  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/aro': ['index.html', 'text/html; charset=utf-8'],
+  '/aro-logo.png': ['aro-logo.png', 'image/png'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/copy.js': ['copy.js', 'text/javascript; charset=utf-8'],
   '/venue-data.js': ['venue-data.js', 'text/javascript; charset=utf-8'],
@@ -220,8 +221,9 @@ async function transcribe(req, session, role) {
 
 async function handle(req, res) {
   const path = new URL(req.url, 'http://localhost').pathname;
-  if (req.method === 'GET' && Object.hasOwn(browserFiles, path)) {
-    const [name, contentType] = browserFiles[path];
+  const browserPath = path === '/' || path === '/aro/' ? '/aro' : path;
+  if (req.method === 'GET' && Object.hasOwn(browserFiles, browserPath)) {
+    const [name, contentType] = browserFiles[browserPath];
     const file = await readFile(fileURLToPath(new URL(`./public/${name}`, import.meta.url)));
     res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache' });
     res.end(file);
@@ -272,4 +274,4 @@ setInterval(() => {
 }, 60_000).unref();
 
 const port = Number(process.env.PORT || 3000);
-server.listen(port, '0.0.0.0', () => console.log(`Pickup Assistant ready at http://localhost:${server.address().port}`));
+server.listen(port, '0.0.0.0', () => console.log(`Aro ready at http://localhost:${server.address().port}/aro`));

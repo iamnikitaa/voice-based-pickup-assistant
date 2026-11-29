@@ -2,6 +2,7 @@ import { translations } from './copy.js';
 import { pickupDetails, venues } from './venue-data.js';
 
 const root = document.querySelector('#app');
+const homePath = '/aro';
 const query = new URLSearchParams(location.search);
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const storageKey = 'pickup-member';
@@ -123,7 +124,7 @@ function forgetSession() {
   sessionStorage.removeItem(storageKey);
   window.speechSynthesis?.cancel();
   resetComposer();
-  history.replaceState(null, '', '/');
+  history.replaceState(null, '', homePath);
 }
 
 function requestError(cause) {
@@ -162,7 +163,7 @@ async function connect(event) {
     });
     member = { code: result.code, token: result.token };
     sessionStorage.setItem(storageKey, JSON.stringify(member));
-    history.replaceState(null, '', '/');
+    history.replaceState(null, '', homePath);
     keepState(result.state);
   } catch (cause) { requestError(cause); }
   finally { pending = false; render(); }
@@ -514,7 +515,7 @@ function sessionView() {
       el('section', { class: 'panel invite-panel' }, classText('span', 'eyebrow', t('session')),
         el('div', { class: 'invite-row' }, classText('strong', 'session-code', state.code), button(t(copied ? 'copied' : 'share'), copyCode, 'secondary')),
         !state.connected ? [classText('p', 'muted', t('invite')),
-          el('a', { class: 'button secondary', href: `/?join=${state.code}`, target: '_blank', rel: 'noopener' }, t('otherWindow'))] : null),
+          el('a', { class: 'button secondary', href: `${homePath}?join=${state.code}`, target: '_blank', rel: 'noopener' }, t('otherWindow'))] : null),
       venueMap(currentVenue)),
   );
 }

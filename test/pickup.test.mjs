@@ -61,11 +61,20 @@ async function act(group, role, action, values = {}) {
   return call(`${group.path}/action`, { token: group[role], data: { action, version: data.version, ...values } });
 }
 
-test('starts without credentials and serves the actual app and its assets', async () => {
+test('starts without credentials and serves Aro at the judge and share addresses', async () => {
   assert.deepEqual((await call('/api/config')).data, { serverVoice: false });
-  const home = await fetch(url);
-  assert.equal(home.status, 200);
-  assert.match(await home.text(), /Voice-Based Pickup Assistant/);
+  await Promise.all(['/', '/?join=DEMOAB', '/aro', '/aro/', '/aro?join=DEMOAB'].map(async path => {
+    const home = await fetch(url + path);
+    assert.equal(home.status, 200, path);
+    const html = await home.text();
+    assert.match(html, /<title>Aro \| Voice-Based Pickup Assistant<\/title>/);
+    assert.match(html, /<img[^>]*src="\/aro-logo\.png"/);
+  }));
+  const logo = await fetch(`${url}/aro-logo.png`);
+  assert.equal(logo.status, 200);
+  assert.equal(logo.headers.get('content-type'), 'image/png');
+  const bytes = Buffer.from(await logo.arrayBuffer());
+  assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   await Promise.all(['/app.js', '/copy.js', '/venue-data.js', '/styles.css'].map(async path => {
     const response = await fetch(url + path);
     assert.equal(response.status, 200);

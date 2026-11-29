@@ -1,4 +1,4 @@
-# Voice-Based Pickup Assistant
+# Aro · Voice-Based Pickup Assistant
 
 [![Prototype checks](https://github.com/iamnikitaa/voice-based-pickup-assistant/actions/workflows/check.yml/badge.svg)](https://github.com/iamnikitaa/voice-based-pickup-assistant/actions/workflows/check.yml)
 
@@ -10,7 +10,7 @@ The map says you’ve arrived. Your passenger is at Gate 4 and you’re at Gate 
 docker compose up --build
 ```
 
-Open **http://localhost:3000**. The main screen, shared session, and full typed pickup flow work without an `.env` file or any API keys. The Docker image exposes port 3000. Use `docker compose down` to stop it.
+Open **http://localhost:3000/aro**. The root address on port 3000 also opens Aro. The main screen, shared session, and full typed pickup flow work without an `.env` file or any API keys. Use `docker compose down` to stop it.
 
 To run directly, install Node.js 22 or later and use `npm start`. There are no dependencies to install. Run `npm test` for the two-client HTTP tests and venue matching checks.
 

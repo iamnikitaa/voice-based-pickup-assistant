@@ -31,10 +31,7 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
 .page { max-width: 1160px; margin: auto; padding: 0 clamp(18px, 5vw, 62px) 48px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 81px; border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; font-weight: 760; letter-spacing: -.025em; }
-.brand-mark { width: 38px; height: 38px; display: inline-flex; justify-content: center; align-items: center; gap: 2px; border-radius: 11px; background: #194d37; flex: none; }
-.brand-mark i { display: block; width: 2px; height: 9px; border-radius: 2px; background: #d3f199; }
-.brand-mark i:nth-child(2n) { height: 14px; }
-.brand-mark i:nth-child(3) { height: 20px; }
+.brand-mark { width: 38px; height: 38px; object-fit: cover; border-radius: 9px; flex: none; }
 .language { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 24px; background: #edf1e9; }
 .language button { border: 0; background: transparent; border-radius: 20px; padding: 7px 11px; min-height: 38px; color: var(--muted); font-size: .875rem; }
 .language button[aria-pressed='true'] { color: var(--accent-dark); background: var(--white); box-shadow: 0 1px 4px #1a3f2819; font-weight: 700; }
