@@ -1,6 +1,8 @@
 # Voice-Based Pickup Assistant
 
-Two people join a shared session and agree on a pickup point by voice or text. Built for a fictional metro station and apartment complex, with Hindi and English responses and support for English, Hindi, and Hinglish descriptions within the demo venues.
+[![Prototype checks](https://github.com/iamnikitaa/voice-based-pickup-assistant/actions/workflows/check.yml/badge.svg)](https://github.com/iamnikitaa/voice-based-pickup-assistant/actions/workflows/check.yml)
+
+The map says you’ve arrived. Your passenger is at Gate 4 and you’re at Gate 2. This prototype helps both people agree on a meeting point and share one confirmed instruction. The demo supports a fictional metro station and apartment complex, Hindi and English replies, and English, Hindi, or Hinglish location descriptions.
 
 ## Start for judging
 
@@ -11,6 +13,13 @@ docker compose up --build
 Open **http://localhost:3000**. The main screen, shared session, and full typed pickup flow work without an `.env` file or any API keys. The Docker image exposes port 3000. Use `docker compose down` to stop it.
 
 To run directly, install Node.js 22 or later and use `npm start`. There are no dependencies to install. Run `npm test` for the two-client HTTP tests and venue matching checks.
+
+## Try the core flow without a key
+
+1. Create a **Metro pickup** as the passenger, select **Open join page**, and join in the second tab. Start a location check from either tab.
+2. On the passenger tab, choose **Type instead** and enter `Main chai stall ke paas hoon`. The app asks which gate because both have a chai stall. Choose **Gate 4**.
+3. Check that the driver tab is still waiting, then confirm on the passenger tab. The driver now sees “Pick up outside Metro Gate 4, next to the chai stall.”
+4. On the driver tab, select **Wrong spot**, choose **Type instead**, and enter `I’m at Gate 2`. Both tabs show the dispute. On the passenger tab, select **Yes, same spot**, then choose **I’m here** on the driver tab.
 
 ## Optional voice setup
 
@@ -31,4 +40,4 @@ On the first device, choose a scenario and role, then create the session. Join f
 | Correct a misheard gate | Enter “Gate 2” as an example of a misheard transcript. Choose **Edit**, change it to “Gate 4,” and confirm. Check that the driver only sees Gate 4. This test uses text deliberately. |
 | Wrong spot | From a confirmed Gate 4 pickup, have the driver choose **Wrong spot** and report “I’m at Gate 2.” Check that both screens show the dispute. On the passenger’s phone, confirm Gate 4 again or describe and confirm a new spot. |
 
-Sessions last one hour and reset when the app restarts. Refreshing a tab keeps its role while the session is active. Venue matching covers the listed demo landmarks and aliases. It does not use GPS or return coordinates.
+Sessions last one hour and reset when the app restarts. Refreshing a tab keeps its role while the session is active. Only the waiting person can see the draft. The server publishes a pickup when that person confirms it, and a reported mismatch pauses the instruction until they respond. Venue matching covers the listed demo gates, entrances and landmarks. The demo uses fictional venue data without GPS coordinates.
