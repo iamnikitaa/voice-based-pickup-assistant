@@ -1,17 +1,4 @@
-export const venues = {
-  metro: {
-    spots: {
-      gate2: { en: 'outside Metro Gate 2', hi: 'मेट्रो गेट 2 के बाहर', landmarks: ['chai'] },
-      gate4: { en: 'outside Metro Gate 4', hi: 'मेट्रो गेट 4 के बाहर', landmarks: ['chai'] },
-    },
-  },
-  apartment: {
-    spots: {
-      main: { en: 'outside the main entrance', hi: 'मुख्य प्रवेश द्वार के बाहर', landmarks: [] },
-      service: { en: 'outside Tower B’s service gate', hi: 'टावर बी के सर्विस गेट के बाहर', landmarks: ['guard'] },
-    },
-  },
-};
+import { venues } from './public/venue-data.js';
 
 const gateNumber = '(2|4|two|four|do|char|chaar|दोन|दो|चार)';
 const gateMention = new RegExp('(?:\\bgate|गेट|द्वार)\\s*(?:no\\.?|number|नंबर)?\\s*' + gateNumber + '(?![\\p{L}\\p{N}])', 'gu');

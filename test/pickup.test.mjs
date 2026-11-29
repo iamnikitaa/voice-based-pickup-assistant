@@ -66,7 +66,7 @@ test('starts without credentials and serves the actual app and its assets', asyn
   const home = await fetch(url);
   assert.equal(home.status, 200);
   assert.match(await home.text(), /Voice-Based Pickup Assistant/);
-  await Promise.all(['/app.js', '/copy.js', '/styles.css'].map(async path => {
+  await Promise.all(['/app.js', '/copy.js', '/venue-data.js', '/styles.css'].map(async path => {
     const response = await fetch(url + path);
     assert.equal(response.status, 200);
     assert.ok((await response.text()).length > 100);

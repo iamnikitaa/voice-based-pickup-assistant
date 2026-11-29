@@ -2,7 +2,8 @@ import { createServer } from 'node:http';
 import { randomBytes, randomInt } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { interpret, locate, venues } from './locations.mjs';
+import { interpret, locate } from './locations.mjs';
+import { venues } from './public/venue-data.js';
 
 const codeAlphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const ttl = 60 * 60 * 1000;
@@ -15,6 +16,7 @@ const browserFiles = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/copy.js': ['copy.js', 'text/javascript; charset=utf-8'],
+  '/venue-data.js': ['venue-data.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
 };
 

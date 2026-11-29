@@ -99,10 +99,6 @@ textarea { resize: vertical; min-height: 90px; }
 .map-spot i { border-radius: 50%; height: 16px; width: 16px; border: 3px solid #213e31; background: #d1ee92; box-shadow: 0 0 0 3px #cee68b8a; }
 .map-b i { background: #ffcb8d; box-shadow: 0 0 0 3px #f0be838f; }
 .map-tag { background: #15382b; color: #f7fbe9; border: 1px solid #91ac78; padding: 4px 8px; border-radius: 6px; font-size: .84rem; font-weight: 700; }
-.venue-legend { display: flex; flex-wrap: wrap; gap: 9px 18px; margin-top: 16px; font-size: .88rem; color: #dce8d9; }
-.venue-legend span { display: inline-flex; align-items: center; gap: 8px; }
-.venue-legend i { width: 9px; height: 9px; border-radius: 50%; background: #d1ee92; }
-.venue-legend span + span i { background: #ffcb8d; }
 
 .session-layout { padding-top: 32px; }
 .session-heading { margin-bottom: 19px; }

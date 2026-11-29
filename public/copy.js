@@ -11,11 +11,10 @@ const en = {
   leave: 'Leave session', session: 'Session', invite: 'Share this code or open the other role in a new window.', otherWindow: 'Open join page',
   start: 'Start location check', restartSession: 'Start another check',
   idle: 'Ready to find your pickup point', idleBody: 'Start a location check. The person waiting will describe the spot.',
-  joinRole: 'Your role', finding: 'Waiting for pickup details', confirmed: 'Pickup point confirmed', disputed: 'Wrong spot reported', complete: 'You’ve reached the pickup point',
+  finding: 'Waiting for pickup details', confirmed: 'Pickup point confirmed', disputed: 'Wrong spot reported', complete: 'You’ve reached the pickup point',
   listening: 'Listening', sending: 'Transcribing…', requestMic: 'Opening microphone…',
   prompt: 'Where are you waiting? Tell me the gate, entrance or a nearby landmark.',
-  hint: 'Speak in Hindi, English or Hinglish.', sampleMetro: '“Main Gate 4 ke bahar hoon, chai stall ke paas.”',
-  sampleApartment: '“मैं टावर बी के सर्विस गेट के बाहर, गार्ड केबिन के पास हूँ।”',
+  hint: 'Speak in Hindi, English or Hinglish.', voiceInputLanguage: 'Voice input language',
   tap: 'Tap to speak', stop: 'Stop recording', typed: 'Type instead', recordAgain: 'Record again', use: 'Use this',
   transcript: 'Review your transcript', describe: 'Describe the spot', note: 'Your draft stays on your side until you confirm the pickup point.',
   placeholderMetro: 'For example, Gate 4, next to the chai stall', placeholderApartment: 'For example, Tower B service gate, by the guard cabin',
@@ -33,7 +32,7 @@ const en = {
   keyMissing: 'Server speech key not set. This browser can try voice recognition. Typing is available.',
   voiceUnconfigured: 'Speech key not set. Type your location to continue.',
   voiceSecure: 'Microphone access needs HTTPS or localhost. You can type instead.',
-  voiceBrowser: 'Browser voice recognition is available. You can edit what it hears.',
+  voiceBrowser: 'This browser is handling voice recognition. You can edit what it hears.',
   voiceEmpty: 'I couldn’t hear the pickup details. Try saying just the gate and landmark, or type them.',
   voiceFailed: 'Voice didn’t work. Try again or type your pickup details.',
   voiceDenied: 'Microphone access was declined. You can type your details instead.',
@@ -41,11 +40,8 @@ const en = {
   sessionMissing: 'This session expired or the code is incorrect.', sessionFull: 'Both roles in this session are already taken.', unauthorized: 'This window is no longer connected to the session.',
   rateLimited: 'Too many attempts. Wait a moment and try again.', stale: 'The other phone updated the session. Review the latest status and try again.',
   empty: 'Enter the pickup details to continue.', unexpected: 'Something went wrong. Try again.', network: 'Connection interrupted. Checking for updates…',
-  demoVenue: 'Demo venue', metroName: 'Metro station', apartmentName: 'Tower B residences', metroMapA: 'Gate 2', metroMapB: 'Gate 4', apartmentMapA: 'Main entrance', apartmentMapB: 'Service gate',
+  demoVenue: 'Demo venue', metroName: 'Metro station', apartmentName: 'Tower B residences',
   mapMidMetro: 'METRO STATION', mapMidApartment: 'TOWER B',
-  spots: { gate2: 'outside Metro Gate 2', gate4: 'outside Metro Gate 4', main: 'outside the main entrance', service: 'outside Tower B’s service gate' },
-  shortSpots: { gate2: 'Gate 2', gate4: 'Gate 4', main: 'Main entrance', service: 'Tower B service gate' },
-  landmarks: { chai: 'next to the chai stall', guard: 'next to the guard cabin' },
 };
 
 const hi = {
@@ -59,7 +55,7 @@ const hi = {
   idle: 'पिकअप की जगह तय करें', idleBody: 'जगह पूछें। इंतज़ार कर रहे व्यक्ति को अपनी जगह बताने का संदेश मिलेगा।',
   finding: 'पिकअप की जानकारी का इंतज़ार है', confirmed: 'पिकअप की जगह तय है', disputed: 'गलत जगह की सूचना मिली', complete: 'आप पिकअप की जगह पहुँच गए',
   listening: 'सुन रहे हैं', sending: 'आवाज़ को लिख रहे हैं…', requestMic: 'माइक खोल रहे हैं…',
-  prompt: 'आप कहाँ इंतज़ार कर रहे हैं? गेट, प्रवेश द्वार या पास की कोई पहचान बताएं।', hint: 'हिंदी, अंग्रेज़ी या हिंग्लिश में बोलें।',
+  prompt: 'आप कहाँ इंतज़ार कर रहे हैं? गेट, प्रवेश द्वार या पास की कोई पहचान बताएं।', hint: 'हिंदी, अंग्रेज़ी या हिंग्लिश में बोलें।', voiceInputLanguage: 'बोलने की भाषा',
   tap: 'बोलने के लिए टैप करें', stop: 'रिकॉर्डिंग रोकें', typed: 'लिखकर बताएं', recordAgain: 'दोबारा रिकॉर्ड करें', use: 'इसे इस्तेमाल करें',
   transcript: 'लिखी हुई बात जाँचें', describe: 'जगह बताएं', note: 'आपकी पुष्टि के बाद ही पिकअप की जगह दूसरे व्यक्ति को दिखेगी।',
   placeholderMetro: 'जैसे, गेट 4, चाय की दुकान के पास', placeholderApartment: 'जैसे, टावर बी का सर्विस गेट, गार्ड केबिन के पास',
@@ -75,10 +71,7 @@ const hi = {
   voiceDenied: 'माइक की अनुमति नहीं मिली। आप अपनी जगह लिख सकते हैं।', playbackUnavailable: 'इस डिवाइस पर इस भाषा की आवाज़ उपलब्ध नहीं है।',
   sessionMissing: 'सेशन खत्म हो चुका है या कोड गलत है।', sessionFull: 'इस सेशन में दोनों लोग जुड़ चुके हैं।', unauthorized: 'यह विंडो अब सेशन से जुड़ी नहीं है।', rateLimited: 'बहुत कोशिशें हुईं। थोड़ी देर बाद फिर कोशिश करें।',
   stale: 'दूसरे फ़ोन ने सेशन अपडेट किया है। नई जानकारी देखकर फिर कोशिश करें।', empty: 'आगे बढ़ने के लिए पिकअप की जानकारी डालें।', unexpected: 'कुछ गड़बड़ हुई। फिर कोशिश करें।', network: 'कनेक्शन टूट गया। फिर से जोड़ रहे हैं…',
-  demoVenue: 'डेमो की जगह', metroName: 'मेट्रो स्टेशन', apartmentName: 'टावर बी रेज़िडेंस', metroMapA: 'गेट 2', metroMapB: 'गेट 4', apartmentMapA: 'मुख्य द्वार', apartmentMapB: 'सर्विस गेट', mapMidMetro: 'मेट्रो स्टेशन', mapMidApartment: 'टावर बी',
-  spots: { gate2: 'मेट्रो गेट 2 के बाहर', gate4: 'मेट्रो गेट 4 के बाहर', main: 'मुख्य प्रवेश द्वार के बाहर', service: 'टावर बी के सर्विस गेट के बाहर' },
-  shortSpots: { gate2: 'गेट 2', gate4: 'गेट 4', main: 'मुख्य प्रवेश द्वार', service: 'टावर बी का सर्विस गेट' },
-  landmarks: { chai: 'चाय की दुकान के पास', guard: 'गार्ड केबिन के पास' },
+  demoVenue: 'डेमो की जगह', metroName: 'मेट्रो स्टेशन', apartmentName: 'टावर बी रेज़िडेंस', mapMidMetro: 'मेट्रो स्टेशन', mapMidApartment: 'टावर बी',
 };
 
 export const translations = { en, hi: { ...en, ...hi } };

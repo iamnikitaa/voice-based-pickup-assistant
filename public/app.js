@@ -1,4 +1,5 @@
 import { translations } from './copy.js';
+import { pickupDetails, venues } from './venue-data.js';
 
 const root = document.querySelector('#app');
 const query = new URLSearchParams(location.search);
@@ -52,10 +53,8 @@ function row(...children) { return el('div', { class: 'actions' }, children); }
 function icon(name) { return el('span', { class: `icon ${name}`, 'aria-hidden': 'true' }); }
 function roleName(side, currentVenue) { return t(`${side}${currentVenue === 'metro' ? 'Metro' : 'Apartment'}`); }
 
-function localPickup(pickup) {
-  const { spots, landmarks } = words();
-  return `${spots[pickup.spot]}${pickup.landmark ? `, ${landmarks[pickup.landmark]}` : ''}`;
-}
+function localPickup(pickup) { return pickupDetails(state.venue, pickup, language); }
+function spotLabel(spot) { return venues[state.venue].spots[spot].short[language]; }
 
 function instruction(pickup) {
   const details = localPickup(pickup);
@@ -304,8 +303,7 @@ function issue(key) {
 
 function venueMap(currentVenue) {
   const metro = currentVenue === 'metro';
-  const first = t(metro ? 'metroMapA' : 'apartmentMapA');
-  const second = t(metro ? 'metroMapB' : 'apartmentMapB');
+  const [first, second] = Object.values(venues[currentVenue].spots).map(spot => spot.short[language]);
   return el('aside', { class: 'venue-panel' },
     classText('span', 'eyebrow', t('demoVenue')),
     classText('h2', 'venue-name', t(metro ? 'metroName' : 'apartmentName')),
@@ -316,7 +314,6 @@ function venueMap(currentVenue) {
       el('div', { class: 'map-spot map-a' }, el('i'), classText('span', 'map-tag', first)),
       el('div', { class: 'map-spot map-b' }, el('i'), classText('span', 'map-tag', second)),
     ),
-    el('div', { class: 'venue-legend' }, el('span', {}, el('i'), first), el('span', {}, el('i'), second)),
   );
 }
 
@@ -436,7 +433,7 @@ function waitingStep() {
     const question = draft.question === 'chai' && draft.options.length === 2 ? 'chai'
       : state.venue === 'metro' ? 'clarifyMetro' : 'clarifyApartment';
     return [el('h2', {}, t('clarify')), promptBlock(t(question)),
-      row(draft.options.map(spot => button(words().shortSpots[spot], () => action('describe', { choice: spot }), 'secondary', { disabled: pending }))),
+      row(draft.options.map(spot => button(spotLabel(spot), () => action('describe', { choice: spot }), 'secondary', { disabled: pending }))),
       composer(), classText('p', 'muted', t('note'))];
   }
   return [el('h2', {}, t('describe')), promptBlock(t('prompt')), composer(), classText('p', 'muted', t('note'))];
@@ -456,10 +453,10 @@ function dispute() {
   let question = t('stillThere');
   if (spot) {
     const driver = t(state.venue === 'metro' ? 'driverAt' : 'deliveryAt');
-    const current = words().spots[state.pickup.spot];
+    const current = localPickup({ spot: state.pickup.spot });
     question = language === 'hi'
-      ? `${driver} ${words().shortSpots[spot]} पर है। क्या आप अभी भी ${current} हैं?`
-      : `${driver} ${words().shortSpots[spot]}. Are you still ${current}?`;
+      ? `${driver} ${spotLabel(spot)} पर है। क्या आप अभी भी ${current} हैं?`
+      : `${driver} ${spotLabel(spot)}. Are you still ${current}?`;
   }
   return [el('h2', {}, t('disputed')), promptBlock(question), classText('p', 'prior-location', capitalize(pickup)),
     row(button(t('restore'), () => action('restore'), 'primary', { disabled: pending }),
