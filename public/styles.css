@@ -121,6 +121,7 @@ textarea { resize: vertical; min-height: 90px; }
 .session-foot { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-top: 8px; }
 .side-column { display: grid; gap: 16px; }
 .invite-panel { display: grid; justify-items: start; gap: 8px; }
+.pin-preview { display: grid; justify-items: start; gap: 7px; }
 .invite-row { display: flex; width: 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .session-code { font-size: clamp(1.45rem, 4vw, 2rem); letter-spacing: .12em; font-variant-numeric: tabular-nums; }
 .voice-control { display: grid; gap: 7px; justify-items: center; text-align: center; }

@@ -21,6 +21,10 @@ let voiceError = '';
 let pending = false;
 let polling = false;
 let copied = false;
+let shareState = '';
+let pinRequest = 0;
+let pin = null;
+let pinStatus = '';
 let composing = false;
 let text = '';
 let source = 'typed';
@@ -103,6 +107,7 @@ async function api(path, options = {}) {
 }
 
 function resetComposer() {
+  clearPin();
   captureId++;
   finishRecording?.();
   finishRecording = null;
@@ -123,6 +128,7 @@ function keepState(next) {
 function forgetSession() {
   member = null;
   state = null;
+  shareState = '';
   sessionStorage.removeItem(storageKey);
   window.speechSynthesis?.cancel();
   resetComposer();
@@ -430,14 +436,64 @@ function promptBlock(message, style = 'prompt') {
   return el('div', { class: style }, classText('p', 'prompt-text', message), playback(message));
 }
 
+function clearPin() {
+  pinRequest++;
+  pin = null;
+  pinStatus = '';
+}
+
+function capturePin() {
+  if (!isSecureContext || !navigator.geolocation) {
+    pinStatus = 'pinUnavailable';
+    render();
+    return;
+  }
+  const request = ++pinRequest;
+  pinStatus = 'locating';
+  render();
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    if (request !== pinRequest) return;
+    const { latitude, longitude, accuracy } = coords;
+    pin = { latitude, longitude, accuracy };
+    pinStatus = '';
+    render();
+  }, failure => {
+    if (request !== pinRequest) return;
+    pinStatus = { 1: 'pinDenied', 3: 'pinTimeout' }[failure.code] ?? 'pinFailed';
+    render();
+  }, { maximumAge: 0, timeout: 8000 });
+}
+
+function accuracyLabel(locationPin) {
+  return t('accuracy').replace('{metres}', new Intl.NumberFormat(language).format(Math.ceil(locationPin.accuracy)));
+}
+
+function pinPreview() {
+  return el('div', { class: 'pin-preview' },
+    pin ? [classText('p', 'muted', accuracyLabel(pin)), classText('p', 'muted', t('pinPrivate')),
+      button(t('removePin'), () => { clearPin(); render(); }, 'quiet')] :
+      [pinStatus && pinStatus !== 'locating' ? issue(pinStatus) : null,
+        button(t(pinStatus === 'locating' ? 'locating' : 'addPin'), capturePin, 'secondary', { disabled: pending || pinStatus === 'locating' })]);
+}
+
+function sharedPin(locationPin) {
+  if (!locationPin) return null;
+  const map = new URL('https://www.google.com/maps/search/');
+  map.searchParams.set('api', '1');
+  map.searchParams.set('query', `${locationPin.latitude},${locationPin.longitude}`);
+  return el('div', { class: 'pin-preview' },
+    el('a', { class: 'button secondary', href: map.href, target: '_blank', rel: 'noopener noreferrer' }, t('openPin')),
+    classText('p', 'muted', accuracyLabel(locationPin)));
+}
+
 function waitingStep() {
   const draft = state.draft;
   if (draft?.stage === 'confirm') {
     const details = localPickup(draft.pickup);
     const message = `${capitalize(details)}${/[.!?।]$/.test(details) ? '' : language === 'hi' ? '।' : '.'} ${t('askConfirm')}`;
     const editText = draft.clarified ? details : draft.description;
-    return [el('h2', {}, t('confirmTitle')), promptBlock(message, 'instruction-card'),
-      row(button(t('confirm'), () => action('confirm'), 'primary', { disabled: pending }),
+    return [el('h2', {}, t('confirmTitle')), promptBlock(message, 'instruction-card'), pinPreview(),
+      row(button(t('confirm'), () => action('confirm', pin ? { pin } : {}), 'primary', { disabled: pending }),
         button(t('edit'), () => restartLocation(editText)),
         button(t('retry'), () => restartLocation(), 'quiet'))];
   }
@@ -447,7 +503,7 @@ function waitingStep() {
         button(t('typed'), () => restartLocation(draft.description)))];
   }
   if (draft?.stage === 'clarify') {
-    const question = draft.question === 'clarifyLandmark' ? draft.question
+    const question = venues[state.venue].openLandmarks ? draft.question
       : draft.question === 'chai' && draft.options.length === 2 ? 'chai'
       : state.venue === 'metro' ? 'clarifyMetro' : 'clarifyApartment';
     return [el('h2', {}, t('clarify')), promptBlock(t(question)),
@@ -489,11 +545,11 @@ function sessionStep() {
   if (state.status === 'finding') return state.role === 'waiting' ? waitingStep()
     : [el('h2', {}, t('finding')), classText('p', 'muted', t('waitingOther'))];
   if (state.status === 'disputed') return dispute();
-  if (state.status === 'complete') return [el('h2', {}, t('complete')), promptBlock(instruction(state.pickup), 'instruction-card'),
+  if (state.status === 'complete') return [el('h2', {}, t('complete')), promptBlock(instruction(state.pickup), 'instruction-card'), sharedPin(state.pickup.pin),
     button(t('restartSession'), () => action('start'), 'primary', { disabled: pending })];
   const message = instruction(state.pickup);
   return [el('h2', {}, t('viewPickup')),
-    el('div', { class: 'instruction-card' }, classText('p', 'prompt-text', message), playback(message, 'play')),
+    el('div', { class: 'instruction-card' }, classText('p', 'prompt-text', message), playback(message, 'play'), sharedPin(state.pickup.pin)),
     state.role === 'partner' ? row(button(t('arrived'), () => action('arrived'), 'primary', { disabled: pending }),
       button(t('wrong'), () => action('wrong'), 'secondary', { disabled: pending })) : null];
 }
@@ -512,6 +568,26 @@ async function copyCode() {
   render();
 }
 
+function pickupLink() { return new URL(`${homePath}?join=${state.code}`, location.origin).href; }
+
+async function sharePickupLink() {
+  const invitation = pickupLink();
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Aro.', url: invitation }); return; }
+    catch (cause) { if (cause.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(invitation);
+    shareState = 'copied';
+  } catch { shareState = 'manual'; }
+  render();
+  if (shareState === 'manual') {
+    const field = root.querySelector('#pickup-invite-link');
+    field?.focus();
+    field?.select();
+  }
+}
+
 function sessionView() {
   const currentVenue = state.venue;
   const label = venues[currentVenue].openLandmarks ? currentVenue : currentVenue === 'metro' ? 'metroName' : 'apartmentName';
@@ -525,9 +601,12 @@ function sessionView() {
         button(t('leave'), () => { forgetSession(); error = ''; copied = false; render(); }, 'quiet', { disabled: pending }))),
     el('div', { class: 'side-column' },
       el('section', { class: 'panel invite-panel' }, classText('span', 'eyebrow', t('session')),
+        !state.connected ? [classText('p', 'muted', t('invite')), button(t('shareLink'), sharePickupLink, 'primary full'),
+          shareState === 'copied' ? el('p', { class: 'muted', role: 'status' }, t('linkCopied')) : null,
+          shareState === 'manual' ? [el('label', { for: 'pickup-invite-link' }, t('inviteLink')),
+            el('input', { id: 'pickup-invite-link', type: 'url', value: pickupLink(), readonly: true })] : null] : null,
         el('div', { class: 'invite-row' }, classText('strong', 'session-code', state.code), button(t(copied ? 'copied' : 'share'), copyCode, 'secondary')),
-        !state.connected ? [classText('p', 'muted', t('invite')),
-          el('a', { class: 'button secondary', href: `${homePath}?join=${state.code}`, target: '_blank', rel: 'noopener' }, t('otherWindow'))] : null),
+        !state.connected ? el('a', { class: 'button quiet', href: pickupLink(), target: '_blank', rel: 'noopener' }, t('otherWindow')) : null),
       venueMap(currentVenue)),
   );
 }

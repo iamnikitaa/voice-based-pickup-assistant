@@ -66,6 +66,7 @@ test('starts without credentials and serves Aro at the judge and share addresses
   await Promise.all(['/', '/?join=DEMOAB', '/aro', '/aro/', '/aro?join=DEMOAB'].map(async path => {
     const home = await fetch(url + path);
     assert.equal(home.status, 200, path);
+    assert.match(home.headers.get('permissions-policy'), /geolocation=\(self\)/);
     const html = await home.text();
     assert.match(html, /<title>Aro\. \| Voice-Based Pickup Assistant<\/title>/);
     assert.match(html, /<img[^>]*src="\/aro-logo\.png"/);
@@ -86,7 +87,7 @@ test('named landmarks work without a venue catalog and stay private until confir
   const group = await pair('general');
   await act(group, 'waiting', 'start');
   const vague = await act(group, 'waiting', 'describe', { text: 'Main shop ke paas hoon' });
-  assert.equal(vague.data.draft.question, 'clarifyLandmark');
+  assert.equal(vague.data.draft.question, 'clarifyShop');
   assert.deepEqual(vague.data.draft.options, []);
   const approved = 'Pal Kirana Store ke paas';
   assert.deepEqual((await act(group, 'waiting', 'describe', { text: approved })).data.draft.pickup, { description: approved });
@@ -112,6 +113,37 @@ test('an open delivery accepts free-form Hindi and addresses while vague replies
   const hindi = 'पाल किराना स्टोर के पास';
   assert.deepEqual((await act(group, 'waiting', 'describe', { text: hindi })).data.draft.pickup, { description: hindi });
   assert.deepEqual(locate('delivery', 'Outside 31, MG Road').pickup, { description: 'Outside 31, MG Road' });
+});
+
+test('vague shorthand prompts for detail without discarding a useful named landmark', () => {
+  for (const phrase of ['mai idrhu', 'mai idhrhn', 'main idhar hoon', 'main yahinhu', 'मैं इधर हूँ', 'right here']) {
+    assert.equal(locate('general', phrase).question, 'clarifyLandmark', phrase);
+  }
+  assert.equal(locate('general', 'near the shop').question, 'clarifyShop');
+  assert.equal(locate('general', 'at the bus stop').question, 'clarifyStop');
+  assert.equal(locate('delivery', 'at the entrance').question, 'clarifyEntrance');
+  assert.deepEqual(locate('general', 'mai idrhu Pal Kirana Store ke paas').pickup,
+    { description: 'mai idrhu Pal Kirana Store ke paas' });
+});
+
+test('an optional pin is shared only with confirmation and never carried to a replacement', async () => {
+  const group = await pair('general');
+  const pin = { latitude: 28.61, longitude: 77.2, accuracy: 25 };
+  await act(group, 'waiting', 'start');
+  const draft = await act(group, 'waiting', 'describe', { text: 'Pal Kirana Store ke paas', pin });
+  assert.equal(draft.data.draft.pickup.pin, undefined);
+  assert.equal((await act(group, 'partner', 'confirm', { pin })).status, 409);
+  for (const invalid of [null, { ...pin, latitude: 91 }, { ...pin, longitude: -181 }, { ...pin, accuracy: -1 }]) {
+    assert.equal((await act(group, 'waiting', 'confirm', { pin: invalid })).data.error, 'invalidPin');
+  }
+  assert.equal((await call(group.path, { token: group.partner })).data.pickup, null);
+  assert.equal((await act(group, 'waiting', 'confirm', { pin })).status, 200);
+  assert.deepEqual((await call(group.path, { token: group.partner })).data.pickup.pin, pin);
+  await act(group, 'partner', 'wrong');
+  assert.deepEqual((await act(group, 'waiting', 'restore')).data.pickup.pin, pin);
+  await act(group, 'partner', 'wrong');
+  await act(group, 'waiting', 'describe', { text: 'Outside Gandhi Pharmacy' });
+  assert.deepEqual((await act(group, 'waiting', 'confirm')).data.pickup, { description: 'Outside Gandhi Pharmacy' });
 });
 
 test('metro pickup is private until confirmed, then can be marked arrived', async () => {

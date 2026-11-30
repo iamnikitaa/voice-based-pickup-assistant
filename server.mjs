@@ -123,6 +123,15 @@ function requireState(condition) {
   if (!condition) fail(409, 'stale');
 }
 
+function confirmedPin(pin) {
+  if (!pin || typeof pin !== 'object') fail(400, 'invalidPin');
+  const { latitude, longitude, accuracy } = pin;
+  if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+      !Number.isFinite(longitude) || Math.abs(longitude) > 180 ||
+      !Number.isFinite(accuracy) || accuracy < 0) fail(400, 'invalidPin');
+  return { latitude, longitude, accuracy };
+}
+
 function update(session, role, data) {
   requireState(data.version === session.version);
   const status = session.status;
@@ -154,10 +163,12 @@ function update(session, role, data) {
       requireState(role === 'waiting' && ['finding', 'disputed'].includes(status));
       session.draft = null;
       break;
-    case 'confirm':
+    case 'confirm': {
       requireState(role === 'waiting' && ['finding', 'disputed'].includes(status) && draft?.stage === 'confirm');
-      Object.assign(session, { status: 'confirmed', pickup: draft.pickup, draft: null, report: null });
+      const pickup = data.pin === undefined ? draft.pickup : { ...draft.pickup, pin: confirmedPin(data.pin) };
+      Object.assign(session, { status: 'confirmed', pickup, draft: null, report: null });
       break;
+    }
     case 'wrong':
       requireState(role === 'partner' && status === 'confirmed');
       Object.assign(session, { status: 'disputed', report: { pending: true, spot: null } });
@@ -262,7 +273,7 @@ async function handle(req, res) {
 const server = createServer((req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Permissions-Policy', 'microphone=(self), geolocation=()');
+  res.setHeader('Permissions-Policy', 'microphone=(self), geolocation=(self)');
   res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   handle(req, res).catch(error => {
     if (res.destroyed || res.writableEnded) return;

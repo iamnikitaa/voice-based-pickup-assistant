@@ -16,8 +16,8 @@ To run directly, install Node.js 22 or later and use `npm start`. There are no d
 
 ## Try the core flow without a key
 
-1. Create a **Ride pickup** as the passenger, select **Open join page**, and join in the second tab. Start a location check from either tab.
-2. Choose **Type instead** and enter `Main shop ke paas hoon`. Aro asks for a specific landmark. Reply `Pal Kirana Store ke paas`.
+1. Create a **Ride pickup** as the passenger. Use **Share pickup link** to send the invite, or use **Open join page** for a second browser tab. The other person taps **Join pickup session**. Either person can start a location check.
+2. Choose **Type instead** and enter `Main shop ke paas hoon`. Aro asks which shop. Reply `Pal Kirana Store ke paas`.
 3. Check that the driver tab is still waiting, then confirm. The driver now sees `Pal Kirana Store ke paas`.
 4. On the driver tab, select **Wrong spot** and enter `Outside Gandhi Pharmacy, on Lake Road`. Both tabs show the dispute. The passenger can verify the original spot or confirm a new one. The driver can then choose **I’m here**.
 
@@ -27,6 +27,8 @@ To run directly, install Node.js 22 or later and use `npm start`. There are no d
 - Without a key, the app can use the browser’s built-in speech recognition where available. This may depend on the browser’s online speech service. Select the closest input language, then review the editable transcript. For Hinglish, try the Hindi input setting. Typed input uses the same landmark and confirmation flow.
 - On the host, use `http://localhost:3000` for microphone access. For real voice on two phones, open the same **trusted HTTPS** URL on both devices, using an HTTPS reverse proxy or tunnel forwarding to port 3000. On plain HTTP over a trusted local network, both phones can join and type, but browsers may block the microphone. Allow the app through the host firewall if needed.
 - Tap **Play prompt** or **Play instruction** to hear the phone’s speech synthesis. Install a matching voice in the device settings if its chosen language is unavailable. Text remains visible.
+
+On the confirmation screen, **Add my location** requests one position fix from the browser. Review the estimated accuracy, remove the pin if needed, then confirm. The other person can open the confirmed pin in Google Maps. Location permission, a supported browser, and HTTPS or localhost are needed for capture. The landmark flow is available without location sharing or a maps API key.
 
 ## Two-phone demo
 
